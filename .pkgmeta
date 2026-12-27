@@ -1,0 +1,6 @@
+package-as: AmmoSwap
+
+ignore:
+  - README.md
+  - .github
+  - tests

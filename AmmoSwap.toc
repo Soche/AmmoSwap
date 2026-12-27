@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Ammo Swap
+## Notes: Ammo sets for hunters: a standard set and special sets, one key press or click apart.
+## Author: Soche
+## Version: @project-version@
+## IconTexture: Interface\Icons\INV_Misc_Ammo_Arrow_02
+## AddonCompartmentFunc: AmmoSwap_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: AmmoSwap_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: AmmoSwap_OnAddonCompartmentLeave
+## SavedVariablesPerCharacter: AmmoSwapDB
+
+AmmoSwap.lua
+UI.lua
