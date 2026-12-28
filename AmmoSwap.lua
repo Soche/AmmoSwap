@@ -92,13 +92,21 @@ function ns.IsEmpty(index) return next(DB().sets[index].items) == nil end
 -- Situations
 ---------------------------------------------------------------------------
 
+-- Many dungeon bosses are plain elites with a normal level, and the game hides
+-- who they are from addons. Those are only noticed when the fight starts.
+local fighting = false  -- between ENCOUNTER_START and ENCOUNTER_END
+
+local function IsBoss(unit)
+    return UnitIsBossMob(unit) or UnitClassification(unit) == "worldboss" or UnitLevel(unit) == -1
+end
+
 local function Applies(auto)
     local _, kind = IsInInstance()
     if auto == "pvp" then return kind == "pvp" or kind == "arena" end
     if auto == "dungeon" then return kind == "party" or kind == "raid" end
     if auto == "boss" then
-        return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
-            and (UnitClassification("target") == "worldboss" or UnitLevel("target") == -1)
+        return fighting or (UnitExists("target") and UnitCanAttack("player", "target")
+            and not UnitIsDead("target") and IsBoss("target"))
     end
     return false
 end
@@ -210,6 +218,20 @@ local function Pick(index)
     end)
 end
 ns.Pick = Pick
+
+-- A boss fight started. We can't swap in combat, but a key press can.
+-- Setting the situation here means a pick only lasts for this fight.
+local function FightStarted()
+    fighting = true
+    local index = Situation()
+    if not index or DB().sets[index].auto ~= "boss" then return end
+    situation = index
+    if Worn() ~= Best(index) and ns.Remind then
+        local key = ns.GetKey(index)
+        ns.Remind("Boss! " .. (key and "Press " .. GetBindingText(key) or "Click the bar")
+            .. " for " .. DB().sets[index].name)
+    end
+end
 
 ---------------------------------------------------------------------------
 -- Secure buttons (shown as the bar, see UI.lua)
@@ -327,6 +349,10 @@ SlashCmdList.AMMOSWAP = function(msg)
         Print(ns.Status())
         Print(("ammo slot: %s, weapon: %s, wanted: %s"):format(tostring(Worn()),
             tostring(GetInventoryItemID("player", RANGED)), tostring(Best(ns.Current()))))
+        if UnitExists("target") then
+            Print(("target: boss %s, type %s, level %s"):format(IsBoss("target") and "yes" or "no",
+                tostring(UnitClassification("target")), tostring(UnitLevel("target"))))
+        end
     else
         for index, set in ipairs(DB().sets) do
             if cmd == tostring(index) or cmd == set.name:lower() then return Pick(index) end
@@ -345,7 +371,7 @@ local frame = CreateFrame("Frame")
 for _, event in ipairs({
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "PLAYER_TARGET_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
-    "PLAYER_ALIVE", "PLAYER_UNGHOST", "UPDATE_BINDINGS",
+    "PLAYER_ALIVE", "PLAYER_UNGHOST", "UPDATE_BINDINGS", "ENCOUNTER_START", "ENCOUNTER_END",
 }) do
     frame:RegisterEvent(event)
 end
@@ -356,10 +382,16 @@ frame:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(1.5, function()  -- let bags and equipment load
             ready = true
+            fighting = C_InstanceEncounter.IsEncounterInProgress()
             Check()
         end)
     elseif event == "PLAYER_REGEN_DISABLED" or event == "UPDATE_BINDINGS" then
         Changed()
+    elseif event == "ENCOUNTER_START" then
+        FightStarted()
+    elseif event == "ENCOUNTER_END" then
+        fighting = false
+        Evaluate()
     elseif event == "PLAYER_TARGET_CHANGED" then
         Evaluate()
     elseif ready then

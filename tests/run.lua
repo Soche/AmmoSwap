@@ -41,6 +41,8 @@ UnitExists = function() return W.target ~= nil end
 UnitCanAttack = function() return true end
 UnitIsDead = function() return W.target.dead end
 UnitClassification = function() return W.target.boss and "worldboss" or "normal" end
+C_InstanceEncounter = { IsEncounterInProgress = function() return false end }
+UnitIsBossMob = function() return W.target.mob or false end
 UnitLevel = function() return W.target.level or 60 end
 IsInInstance = function() return W.inst ~= nil, W.inst or "none" end
 CursorHasItem = function() return W.dragging end
@@ -78,6 +80,15 @@ W.target = { level = -1 }; ev("PLAYER_TARGET_CHANGED"); worn("skull level", SWIF
 W.target = { boss = true, dead = true }; ev("PLAYER_TARGET_CHANGED"); worn("dead boss", JAGGED); W.inst = "pvp"; W.target = nil; ev("PLAYER_ENTERING_WORLD"); worn("battleground", ROUGH); W.inst = "party"; ev("PLAYER_ENTERING_WORLD"); worn("dungeon set empty", JAGGED)
 ns.SetItem(3, 1, SWIFT); run(8); worn("dungeon", SWIFT); ns.SetAuto(false); run(8); worn("auto off", JAGGED)
 fresh(); W.target = { boss = true }; ev("PLAYER_TARGET_CHANGED"); press(4); worn("other pick at a boss", ROUGH); W.target = nil; ev("PLAYER_TARGET_CHANGED"); worn("only lasts for the boss", JAGGED)
+fresh(); ns.SetItem(3, 1, ROUGH); W.inst = "party"; ev("PLAYER_ENTERING_WORLD"); worn("dungeon ammo", ROUGH); W.target = { level = 20 }; ev("PLAYER_TARGET_CHANGED"); worn("dungeon trash", ROUGH)
+W.target = { mob = true, level = 20 }; ev("PLAYER_TARGET_CHANGED"); worn("dungeon boss with a normal level", SWIFT); SlashCmdList.AMMOSWAP("status"); ok("status names the boss", chat[#chat]:match("boss yes")); W.target.dead = true; ev("PLAYER_REGEN_ENABLED"); worn("dungeon ammo after the boss", ROUGH)
+-- boss fight that's only noticed when it starts
+fresh(); ns.SetItem(3, 1, ROUGH); W.inst = "party"; ev("PLAYER_ENTERING_WORLD"); keys["SHIFT-S"] = "CLICK AmmoSwapButton2:LeftButton"
+local said; local remind = ns.Remind; ns.Remind = function(m) said = m; remind(m) end
+W.combat = true; W.target = { level = 20 }; ev("ENCOUNTER_START"); ok("reminds with the key", said == "Boss! Press SHIFT-S for Bosses"); worn("no swap by itself", ROUGH)
+press(2); worn("key in the boss fight", SWIFT); W.combat = false; ev("PLAYER_REGEN_ENABLED"); worn("fight not over yet", SWIFT); ev("ENCOUNTER_END"); worn("dungeon ammo back", ROUGH); ok("choice untouched", AmmoSwapDB.chosen == 1)
+said = nil; press(2); W.combat = true; ev("ENCOUNTER_START"); ok("quiet if already on", said == nil); ev("ENCOUNTER_END"); worn("still in combat", SWIFT); W.combat = false; ev("PLAYER_REGEN_ENABLED"); worn("back after an early pick", ROUGH)
+ns.SetAuto(false); run(8); W.combat = true; ev("ENCOUNTER_START"); ok("quiet with auto off", said == nil); ev("ENCOUNTER_END"); W.combat = false; ns.SetAuto(true); ns.SetItem(2, 1, nil); W.combat = true; ev("ENCOUNTER_START"); ok("quiet with no boss ammo", said == nil); ev("ENCOUNTER_END"); W.combat = false; keys = {}
 -- left alone
 fresh(); W.worn = ROUGH; ev("BAG_UPDATE_DELAYED"); ev("PLAYER_EQUIPMENT_CHANGED"); worn("manual ammo left alone", ROUGH)
 -- weapon type

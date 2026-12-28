@@ -100,6 +100,25 @@ local function UpdateBar()
     end
 end
 
+-- Big text in the middle of the screen for a few seconds.
+local reminder
+
+function ns.Remind(text)
+    if not reminder then
+        reminder = CreateFrame("Frame", nil, UIParent)
+        reminder:SetSize(600, 40)
+        reminder:SetPoint("CENTER", 0, 180)
+        reminder:SetFrameStrata("HIGH")
+        reminder.text = reminder:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        reminder.text:SetPoint("CENTER")
+    end
+    reminder.text:SetText(text)
+    reminder:Show()
+    local shownAt = GetTime()
+    reminder.shownAt = shownAt
+    C_Timer.After(6, function() if reminder.shownAt == shownAt then reminder:Hide() end end)
+end
+
 ---------------------------------------------------------------------------
 -- Settings window
 ---------------------------------------------------------------------------

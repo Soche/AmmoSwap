@@ -24,6 +24,8 @@ There are five sets, and you can rename them all. The bar shows the ones with am
 
 A set can also switch on by itself while you target a boss, in dungeons and raids, or in battlegrounds. Your own choice comes back afterwards. If you pick another set meanwhile, that holds until the situation changes. Sets without usable ammo are skipped.
 
+Many dungeon bosses look like ordinary elites to addons, because the game hides who they are. For those you get a reminder on screen when the fight starts: press the key for your boss set, and your dungeon or standard set comes back when the fight is over.
+
 ## Combat
 
 Automatic switching and `/ammo` only work outside combat, so target a boss before you pull. The bar and keys work in combat too, because they use the same kind of command as an `/equip` macro. If the game refuses a swap, it happens when the fight ends.
