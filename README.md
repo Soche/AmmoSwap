@@ -18,6 +18,7 @@ There are five sets, and you can rename them all. The bar shows the ones with am
 | `/ammo bosses`, `/ammo 2` | Use a set, by name or number |
 | `/ammo auto` | Turn automatic switching on or off |
 | `/ammo bar`, `/ammo minimap` | Show or hide the bar or the minimap button |
+| `/ammo alert` | See what the out of ammo alert looks like |
 | `/ammo status` | Show what's in use |
 
 ## Automatic switching
@@ -29,6 +30,8 @@ Many dungeon bosses look like ordinary elites to addons, because the game hides 
 ## Combat
 
 Automatic switching and `/ammo` only work outside combat, so target a boss before you pull. The bar and keys work in combat too, because they use the same kind of command as an `/equip` macro. If the game refuses a swap, it happens when the fight ends.
+
+If you run out of ammo in a fight, hunters get a big alert with a sound. It says what to do: which key to press for a set you still have ammo for, or which ammo to right-click in your bags. It also shows if you start a fight without ammo.
 
 ## Installation
 

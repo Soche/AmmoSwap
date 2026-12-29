@@ -119,6 +119,35 @@ function ns.Remind(text)
     C_Timer.After(6, function() if reminder.shownAt == shownAt then reminder:Hide() end end)
 end
 
+-- Bigger, red and with a sound, for when you can't shoot.
+local alert
+
+function ns.Alert(text, hint)
+    if not alert then
+        alert = CreateFrame("Frame", nil, UIParent)
+        alert:SetSize(800, 90)
+        alert:SetPoint("CENTER", 0, 260)
+        alert:SetFrameStrata("HIGH")
+        alert.text = alert:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        alert.text:SetFont(STANDARD_TEXT_FONT, 48, "THICKOUTLINE")
+        alert.text:SetTextColor(1, 0.1, 0.1)
+        alert.text:SetPoint("TOP")
+        alert.hint = alert:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        alert.hint:SetPoint("TOP", alert.text, "BOTTOM", 0, -6)
+    end
+    alert.text:SetText(text)
+    alert.hint:SetText(hint)
+    alert:Show()
+    PlaySound(SOUNDKIT.RAID_WARNING, "Master")
+    local shownAt = GetTime()
+    alert.shownAt = shownAt
+    C_Timer.After(10, function() if alert.shownAt == shownAt then alert:Hide() end end)
+end
+
+function ns.HideAlert()
+    if alert then alert:Hide() end
+end
+
 ---------------------------------------------------------------------------
 -- Settings window
 ---------------------------------------------------------------------------

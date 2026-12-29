@@ -8,6 +8,7 @@ tinsert, UISpecialFrames, SlashCmdList = table.insert, {}, {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) chat[#chat+1] = m end }
 C_Timer = { After = function(d, f) timers[#timers+1] = { now + d, f } end }
 GetTime = function() return now end
+SOUNDKIT, PlaySound = { RAID_WARNING = 8959 }, function(id) assert(id) end
 local SECURE = { SetAttribute=1, Show=1, Hide=1, SetShown=1, SetPoint=1, ClearAllPoints=1, SetWidth=1, SetSize=1, StartMoving=1 }
 local function Obj(secure) return setmetatable({ s = {}, a = {} }, { __index = function(_, k)
   if secure and SECURE[k] and W and W.combat then error("blocked in combat: " .. k, 2) end
@@ -89,6 +90,17 @@ W.combat = true; W.target = { level = 20 }; ev("ENCOUNTER_START"); ok("reminds w
 press(2); worn("key in the boss fight", SWIFT); W.combat = false; ev("PLAYER_REGEN_ENABLED"); worn("fight not over yet", SWIFT); ev("ENCOUNTER_END"); worn("dungeon ammo back", ROUGH); ok("choice untouched", AmmoSwapDB.chosen == 1)
 said = nil; press(2); W.combat = true; ev("ENCOUNTER_START"); ok("quiet if already on", said == nil); ev("ENCOUNTER_END"); worn("still in combat", SWIFT); W.combat = false; ev("PLAYER_REGEN_ENABLED"); worn("back after an early pick", ROUGH)
 ns.SetAuto(false); run(8); W.combat = true; ev("ENCOUNTER_START"); ok("quiet with auto off", said == nil); ev("ENCOUNTER_END"); W.combat = false; ns.SetAuto(true); ns.SetItem(2, 1, nil); W.combat = true; ev("ENCOUNTER_START"); ok("quiet with no boss ammo", said == nil); ev("ENCOUNTER_END"); W.combat = false; keys = {}
+-- out of ammo
+local alerts, hint, shown = 0, nil, false; local function watch() alerts, hint, shown = 0, nil, false
+  local a, h = ns.Alert, ns.HideAlert; ns.Alert = function(t, m) alerts, hint, shown = alerts + 1, m, true; a(t, m) end; ns.HideAlert = function() shown = false; h() end end
+fresh(); watch(); keys.F = "CLICK AmmoSwapButton1:LeftButton"; keys.G = "CLICK AmmoSwapButton2:LeftButton"
+W.combat = true; ev("PLAYER_REGEN_DISABLED"); ok("quiet with ammo", alerts == 0); W.bags[JAGGED] = 0; W.worn = nil; ev("BAG_UPDATE_DELAYED"); ev("PLAYER_EQUIPMENT_CHANGED")
+ok("one alert, skips the empty set's key", alerts == 1 and hint == "Press G for Bosses"); press(2); ev("PLAYER_EQUIPMENT_CHANGED"); worn("key fixes it", SWIFT); ok("alert goes away", not shown)
+W.bags[SWIFT] = 0; ev("BAG_UPDATE_DELAYED"); ok("again, slot still filled in, now the bar", alerts == 2 and hint == "Click the bar for PvP"); keys = {}
+fresh(); watch(); ns.SetItem(4, 1, nil); ns.SetItem(2, 1, nil); run(8); W.combat = true; W.bags[JAGGED] = 0; W.worn = nil; ev("BAG_UPDATE_DELAYED"); ok("next in the same set: bags", hint == "Right-click Item" .. ROUGH .. " in your bags")
+W.bags[ROUGH] = 0; W.combat = false; ev("PLAYER_REGEN_ENABLED"); W.combat = true; ev("PLAYER_REGEN_DISABLED"); ok("starting a fight without", alerts == 2 and hint == "Nothing left in your sets")
+fresh(); watch(); W.bags[JAGGED] = 0; W.worn = nil; ev("BAG_UPDATE_DELAYED"); worn("swapped out of combat", ROUGH); ok("so no alert", alerts == 0)
+fresh(); watch(); W.weapon = nil; W.worn = nil; W.combat = true; ev("PLAYER_REGEN_DISABLED"); ok("no weapon, no alert", alerts == 0); W.class, W.weapon = "WARRIOR", BOW; ev("PLAYER_REGEN_DISABLED"); ok("hunters only", alerts == 0); SlashCmdList.AMMOSWAP("alert"); ok("preview", alerts == 1)
 -- left alone
 fresh(); W.worn = ROUGH; ev("BAG_UPDATE_DELAYED"); ev("PLAYER_EQUIPMENT_CHANGED"); worn("manual ammo left alone", ROUGH)
 -- weapon type

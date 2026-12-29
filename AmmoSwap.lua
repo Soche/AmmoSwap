@@ -134,6 +134,7 @@ local current              -- set in use
 local settled              -- ammo we've already put on, or given up on
 local tries, retryQueued = 0, false
 local buttons = {}
+local loaded = {}          -- ammo each button equips; can't change in combat
 ns.buttons = buttons
 local Evaluate
 
@@ -157,6 +158,7 @@ local function RefreshButtons()
     if InCombatLockdown() then return end  -- done again when the fight ends
     for index, b in ipairs(buttons) do
         local id = Best(index)
+        loaded[index] = id
         b:SetAttribute("macrotext1", id and ("/equip item:" .. id) or "")
     end
     if ns.LayoutBar then ns.LayoutBar() end
@@ -219,6 +221,11 @@ local function Pick(index)
 end
 ns.Pick = Pick
 
+local function HowToPick(index)
+    local key = ns.GetKey(index)
+    return (key and "Press " .. GetBindingText(key) or "Click the bar") .. " for " .. DB().sets[index].name
+end
+
 -- A boss fight started. We can't swap in combat, but a key press can.
 -- Setting the situation here means a pick only lasts for this fight.
 local function FightStarted()
@@ -227,10 +234,64 @@ local function FightStarted()
     if not index or DB().sets[index].auto ~= "boss" then return end
     situation = index
     if Worn() ~= Best(index) and ns.Remind then
-        local key = ns.GetKey(index)
-        ns.Remind("Boss! " .. (key and "Press " .. GetBindingText(key) or "Click the bar")
-            .. " for " .. DB().sets[index].name)
+        ns.Remind("Boss! " .. HowToPick(index))
     end
+end
+
+---------------------------------------------------------------------------
+-- Out of ammo
+---------------------------------------------------------------------------
+
+local out, outQueued = false, false
+
+local function IsOut()
+    local _, class = UnitClass("player")
+    local weapon = GetInventoryItemID("player", RANGED)
+    if class ~= "HUNTER" or not weapon or not AMMO_FOR_WEAPON[select(7, GetInstant(weapon)) or 0] then
+        return false
+    end
+    local worn = Worn()
+    return not worn or (GetCount(worn) or 0) == 0
+end
+
+-- What you can do about it. In combat a button still equips what it was given
+-- before the fight, so only suggest sets whose ammo you haven't run out of.
+local function OutHint()
+    local onBar
+    for index in ipairs(buttons) do
+        local id = loaded[index]
+        if id and (GetCount(id) or 0) > 0 and Fits(id) then
+            if ns.GetKey(index) then return HowToPick(index) end
+            onBar = onBar or index
+        end
+    end
+    if onBar and not DB().bar.hide then return HowToPick(onBar) end
+    for index in ipairs(buttons) do
+        local id = Best(index)
+        if id then return "Right-click " .. ItemName(id) .. " in your bags" end
+    end
+    return "Nothing left in your sets"
+end
+
+function ns.ShowOutAlert() ns.Alert("OUT OF AMMO!", OutHint()) end
+
+-- The slot can be empty for a moment during a swap, so look a little later.
+local function CheckOut()
+    if outQueued then return end
+    outQueued = true
+    C_Timer.After(0.3, function()
+        outQueued = false
+        if not ready or UnitIsDeadOrGhost("player") then return end
+        local was = out
+        out = IsOut()
+        if not out then
+            if was then ns.HideAlert() end
+        elseif not InCombatLockdown() and Best(ns.Current()) then
+            out = false  -- being swapped right now
+        elseif not was then
+            ns.ShowOutAlert()
+        end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -345,6 +406,8 @@ SlashCmdList.AMMOSWAP = function(msg)
     elseif cmd == "auto" then
         ns.SetAuto(not DB().auto)
         Print("automatic switching is " .. (DB().auto and "on." or "off."))
+    elseif cmd == "alert" then
+        ns.ShowOutAlert()
     elseif cmd == "status" then
         Print(ns.Status())
         Print(("ammo slot: %s, weapon: %s, wanted: %s"):format(tostring(Worn()),
@@ -360,6 +423,7 @@ SlashCmdList.AMMOSWAP = function(msg)
         Print("/ammo - open the settings window")
         Print("/ammo <set name or number> - use a set")
         Print("/ammo auto | bar | minimap | status")
+        Print("/ammo alert - see what running out of ammo looks like")
     end
 end
 
@@ -384,8 +448,13 @@ frame:SetScript("OnEvent", function(_, event)
             ready = true
             fighting = C_InstanceEncounter.IsEncounterInProgress()
             Check()
+            CheckOut()
         end)
-    elseif event == "PLAYER_REGEN_DISABLED" or event == "UPDATE_BINDINGS" then
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        out = false  -- say it again if you start a fight without ammo
+        CheckOut()
+        Changed()
+    elseif event == "UPDATE_BINDINGS" then
         Changed()
     elseif event == "ENCOUNTER_START" then
         FightStarted()
@@ -397,5 +466,6 @@ frame:SetScript("OnEvent", function(_, event)
     elseif ready then
         if event == "PLAYER_REGEN_ENABLED" then tries = 0 end
         Check()
+        CheckOut()
     end
 end)
